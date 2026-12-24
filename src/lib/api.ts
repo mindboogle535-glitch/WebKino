@@ -1,6 +1,7 @@
 export const API_BASE_URL = ((import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || '')
   .trim()
-  .replace(/\/+$/, '');
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
 
 export function resolveApiUrl(url: string): string {
   if (!API_BASE_URL || !url.startsWith('/')) {

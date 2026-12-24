@@ -600,14 +600,22 @@ const app = express();
       'https://www.webkino.site',
       'https://webkino.netlify.app',
       process.env.APP_URL || '',
+      process.env.NETLIFY_URL || '',
       ...(process.env.ALLOWED_ORIGINS || '').split(','),
     ]
       .map((s) => s.trim().replace(/\/+$/, ''))
       .filter(Boolean)
   );
-  app.use('/api', (req, res, next) => {
+  const netlifyPreviewOriginPattern = /^https:\/\/[a-z0-9-]+--webkino\.netlify\.app$/i;
+
+  function isAllowedOrigin(origin: string): boolean {
+    if (!origin) return false;
+    return allowedOrigins.has(origin) || netlifyPreviewOriginPattern.test(origin);
+  }
+
+  function applyCorsHeaders(req: Request, res: Response): boolean {
     const origin = (req.headers.origin || '').trim().replace(/\/+$/, '');
-    if (origin && allowedOrigins.has(origin)) {
+    if (origin && isAllowedOrigin(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -616,17 +624,62 @@ const app = express();
     }
     if (req.method === 'OPTIONS') {
       res.status(204).end();
-      return;
+      return true;
+    }
+    return false;
+  }
+
+  app.use((req, res, next) => {
+    if (req.path === '/' || req.path === '/health' || req.path.startsWith('/api')) {
+      if (applyCorsHeaders(req, res)) return;
     }
     next();
   });
 
   app.use('/api', verifyCsrf);
 
-  // Lightweight health check for Render / uptime cron-job keep-alive pings
+  // Health check routes for Render / uptime monitoring
+  app.get('/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ status: 'ok', ok: true });
+  });
+
   app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true });
+    res.status(200).json({ ok: true });
+  });
+
+  const distPath = path.join(__dirname, 'dist');
+  const hasDistBuild = fs.existsSync(path.join(distPath, 'index.html'));
+  const isBackendOnly =
+    process.env.BACKEND_ONLY === 'true' ||
+    (process.env.NODE_ENV === 'production' && !hasDistBuild);
+
+  function isRenderBackendRequest(req: Request): boolean {
+    const hostHeader = (
+      (req.headers['x-forwarded-host'] as string | undefined) ||
+      req.headers.host ||
+      ''
+    )
+      .split(',')[0]
+      .trim()
+      .toLowerCase()
+      .split(':')[0];
+    return (
+      isBackendOnly ||
+      process.env.RENDER === 'true' ||
+      hostHeader.endsWith('.onrender.com')
+    );
+  }
+
+  // Return JSON status at GET / on Render / backend-only deploys while serving the SPA locally & in preview
+  app.get('/', (req, res, next) => {
+    if (isRenderBackendRequest(req)) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({ status: 'success', message: 'WebKino Backend is Running' });
+      return;
+    }
+    next();
   });
 
   // Public platform config (payment instructions & WhatsApp support contact)
@@ -4120,26 +4173,28 @@ const app = express();
     next(err);
   });
 
-  // Vite middleware in dev / static build in prod
-  const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(path.join(__dirname, 'dist'));
-  if (!isProd) {
+  // Vite middleware in dev / static build in prod / JSON fallback in backend-only mode
+  if (isBackendOnly) {
+    app.use((_req, res) => {
+      res.status(404).json({ error: 'Not found.' });
+    });
+  } else if (process.env.NODE_ENV === 'production' && hasDistBuild) {
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  } else {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.join(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
   }
 
   const PORT = Number(process.env.PORT) || 3000;
   if (process.env.VERCEL !== '1') {
     app.listen(PORT, '0.0.0.0', () => {
-      console.log(`WebKino server running at http://localhost:${PORT} (storage=${getStorageMode()})`);
+      console.log(`WebKino server running on 0.0.0.0:${PORT} (storage=${getStorageMode()})`);
     });
   }
 
