@@ -6,6 +6,7 @@ import { ApiError, apiRequest, formatBDT, getSafeHttpUrl, getTemplateImages } fr
 import type { TemplateCategory, TemplateItem } from '../types';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ServiceRatingsSection } from '../components/ServiceRatingsSection';
+import { AboutSection } from '../components/AboutSection';
 
 function TemplateCardGallery({
   slug,
@@ -439,6 +440,9 @@ export function HomePage() {
 
       {/* Service Ratings & Customer Reviews */}
       <ServiceRatingsSection />
+
+      {/* About WebKino (SEO-friendly brand overview above footer) */}
+      <AboutSection />
     </div>
   );
 }

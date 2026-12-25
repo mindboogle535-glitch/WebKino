@@ -259,9 +259,34 @@ export const translations = {
       cancel: 'Cancel',
       confirmDelete: 'Delete this template permanently?',
     },
+    about: {
+      eyebrow: 'About WebKino',
+      heading: 'What is WebKino?',
+      intro:
+        'WebKino (also searched as Web Kino) is an e-commerce website marketplace and done-for-you launch platform built for entrepreneurs, retail brands, and growing online businesses.',
+      body:
+        'Our goal is simple: help you go live faster without agencies or monthly platform lock-in. Pick a ready-made storefront template, get full documented source code with a unique license key, and let our team handle domain connection, SSL, branding, and bKash or Nagad payment setup.',
+      pillars: [
+        {
+          title: 'Ready-Made E-commerce Templates',
+          desc: 'Modern, mobile-first storefronts built for fashion, electronics, grocery, cosmetics, and general retail stores.',
+        },
+        {
+          title: 'Complete Code + Setup Delivery',
+          desc: 'Every order pairs full source code (.zip) ownership with domain DNS, hosting, logo, color theme, and payment integration.',
+        },
+        {
+          title: 'Local Payments & Direct Support',
+          desc: 'Simple bKash and Nagad verification, bilingual English and Bengali ready stores, and direct WhatsApp handover.',
+        },
+      ],
+      ctaTemplates: 'Explore Templates',
+      ctaContact: 'Talk to WebKino',
+    },
     footer: {
       tagline: 'Production-ready e-commerce templates and full setup services.',
       links: 'Platform',
+      about: 'About WebKino',
       support: 'Direct Support',
       copyright: 'WebKino. All rights reserved.',
     },
@@ -524,9 +549,34 @@ export const translations = {
       cancel: 'বাতিল',
       confirmDelete: 'এই টেমপ্লেটটি স্থায়ীভাবে মুছে ফেলবেন?',
     },
+    about: {
+      eyebrow: 'WebKino সম্পর্কে',
+      heading: 'WebKino কী এবং আমরা কী করি?',
+      intro:
+        'WebKino (অনেকে Web Kino বা ওয়েবকিনো নামেও খোঁজেন) একটি রেডিমেড ই-কমার্স ওয়েবসাইট মার্কেটপ্লেস ও কমপ্লিট স্টোর সেটআপ প্ল্যাটফর্ম—যা উদ্যোক্তা, রিটেইল ব্র্যান্ড ও নতুন অনলাইন ব্যবসার জন্য তৈরি।',
+      body:
+        'আমাদের লক্ষ্য খুব সহজ: কোনো মাসিক সাবস্ক্রিপশন ঝামেলা ছাড়াই দ্রুত আপনার অনলাইন স্টোর লাইভ করা। পছন্দের টেমপ্লেট বেছে নিন, ইউনিক লাইসেন্স কী-সহ সম্পূর্ণ সোর্স কোড পান, আর ডোমেইন, SSL, ব্র্যান্ডিং ও বিকাশ/নগদ পেমেন্ট সেটআপ আমাদের টিমের ওপর ছেড়ে দিন।',
+      pillars: [
+        {
+          title: 'রেডিমেড ই-কমার্স টেমপ্লেট',
+          desc: 'ফ্যাশন, ইলেকট্রনিক্স, গ্রোসারি, কসমেটিক্স ও যেকোনো অনলাইন শপের জন্য আধুনিক ও মোবাইল-ফ্রেন্ডলি স্টোরফ্রন্ট।',
+        },
+        {
+          title: 'সোর্স কোড ও কমপ্লিট সেটআপ একসাথে',
+          desc: 'প্রতিটি অর্ডারে সম্পূর্ণ সোর্স কোড (.zip) মালিকানার পাশাপাশি ডোমেইন DNS, হোস্টিং, লোগো ও থিম সেটআপ অন্তর্ভুক্ত থাকে।',
+        },
+        {
+          title: 'দেশীয় পেমেন্ট ও সরাসরি সাপোর্ট',
+          desc: 'বিকাশ ও নগদ পেমেন্ট ভেরিফিকেশন, বাংলা ও ইংরেজি সাপোর্ট এবং সরাসরি হোয়াটসঅ্যাপ হ্যান্ডওভার সুবিধা।',
+        },
+      ],
+      ctaTemplates: 'টেমপ্লেট দেখুন',
+      ctaContact: 'WebKino টিমের সাথে কথা বলুন',
+    },
     footer: {
       tagline: 'প্রোডাকশন-রেডি ই-কমার্স টেমপ্লেট ও কমপ্লিট সেটআপ সার্ভিস।',
       links: 'প্ল্যাটফর্ম',
+      about: 'WebKino সম্পর্কে',
       support: 'সরাসরি সহায়তা',
       copyright: 'WebKino. সর্বস্বত্ব সংরক্ষিত।',
     },

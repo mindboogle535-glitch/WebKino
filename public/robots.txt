@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /sub-admin
+Disallow: /dashboard
+Disallow: /checkout
+Disallow: /login
+Disallow: /signup
+Disallow: /register
+
+Sitemap: https://webkino.site/sitemap.xml

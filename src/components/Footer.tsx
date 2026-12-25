@@ -34,6 +34,9 @@ export function Footer() {
               <Link to="/#services" className="hover:text-[#F25C05] transition-colors">
                 {t.nav.services}
               </Link>
+              <Link to="/#about" className="hover:text-[#F25C05] transition-colors">
+                {t.footer.about}
+              </Link>
               <Link to={dashboardHref} className="hover:text-[#F25C05] transition-colors">
                 {t.nav.dashboard}
               </Link>
