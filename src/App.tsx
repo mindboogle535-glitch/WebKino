@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { ChatbotWidget } from './components/ChatbotWidget';
 import { HomePage } from './pages/HomePage';
 import { TemplateDetailPage } from './pages/TemplateDetailPage';
 import { LiveDemoPage } from './pages/LiveDemoPage';
@@ -91,6 +92,7 @@ function AppShell() {
         </Routes>
       </main>
       <Footer />
+      <ChatbotWidget />
     </div>
   );
 }

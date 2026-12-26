@@ -138,6 +138,21 @@ import {
   isValidGitHubRepo,
   normalizeGitHubRepo,
 } from './server/githubZip.js';
+import {
+  ChatbotError,
+  generateWebKinoChatReply,
+  sanitizeChatHistory,
+  type ChatbotContextSnapshot,
+} from './server/webkinoChatbot.js';
+import {
+  appendChatExchange,
+  clearAllChatConversations,
+  deleteChatConversation,
+  isValidChatSessionId,
+  listChatConversations,
+  normalizeChatSessionId,
+  startChatLogAutoCleanup,
+} from './server/chatLogsStore.js';
 
 dotenv.config();
 
@@ -4149,6 +4164,170 @@ const app = express();
   app.all('/api/admin/external-orders*', requireMainAdmin, (_req, res) => {
     res.status(405).json({ error: 'Method not allowed.' });
   });
+
+  // --- Public AI Chatbot (Groq server-side proxy with live catalog context) ---
+  const CHAT_WINDOW_MS = 5 * 60 * 1000;
+  const CHAT_MAX_REQUESTS = 20;
+  const chatAttempts = new Map<string, number[]>();
+  let cachedChatContext: { expiresAt: number; data: ChatbotContextSnapshot } | null = null;
+
+  function isChatRateLimited(req: Request): boolean {
+    const key = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+    const now = Date.now();
+    if (chatAttempts.size > 2000) {
+      for (const [k, list] of chatAttempts.entries()) {
+        const fresh = list.filter((ts) => now - ts < CHAT_WINDOW_MS);
+        if (fresh.length === 0) chatAttempts.delete(k);
+        else chatAttempts.set(k, fresh);
+      }
+    }
+    const attempts = (chatAttempts.get(key) || []).filter((ts) => now - ts < CHAT_WINDOW_MS);
+    if (attempts.length >= CHAT_MAX_REQUESTS) {
+      chatAttempts.set(key, attempts);
+      return true;
+    }
+    attempts.push(now);
+    chatAttempts.set(key, attempts);
+    return false;
+  }
+
+  async function getChatContextSnapshot(): Promise<ChatbotContextSnapshot> {
+    const now = Date.now();
+    if (cachedChatContext && now < cachedChatContext.expiresAt) {
+      return cachedChatContext.data;
+    }
+    const [templates, systems, waVal] = await Promise.all([
+      listPublicTemplates('', '').catch(() => []),
+      listManagementSystems({ activeOnly: true }).catch(() => []),
+      getMeta('support_whatsapp').catch(() => null),
+    ]);
+    const rawWaSource =
+      (waVal && waVal.trim()) || process.env.SUPPORT_WHATSAPP || '8801700000000';
+    const rawDigits = rawWaSource.replace(/\D/g, '');
+    const supportWhatsapp = /^01\d{9}$/.test(rawDigits) ? `88${rawDigits}` : rawDigits || '8801700000000';
+
+    const data: ChatbotContextSnapshot = {
+      templates: templates.map((tpl) => ({
+        slug: String(tpl.slug || ''),
+        name_en: String(tpl.name_en || ''),
+        name_bn: String(tpl.name_bn || ''),
+        category: String(tpl.category || ''),
+        price_setup: Number(tpl.price_setup || 0),
+        live_demo_url: String(tpl.live_demo_url || ''),
+        tech_stack: Array.isArray(tpl.tech_stack) ? tpl.tech_stack.map(String) : [],
+        tagline_en: String(tpl.tagline_en || ''),
+        tagline_bn: String(tpl.tagline_bn || ''),
+      })),
+      managementSystems: systems.map((sys) => ({
+        name: String(sys.name || ''),
+        description: String(sys.description || ''),
+        destination_url: String(sys.destination_url || ''),
+      })),
+      supportWhatsapp,
+    };
+
+    cachedChatContext = { expiresAt: now + 60_000, data };
+    return data;
+  }
+
+  app.post(
+    '/api/chat',
+    asyncHandler(async (req, res) => {
+      if (isChatRateLimited(req)) {
+        res.status(429).json({
+          error: 'Too many messages sent in a short time. Please wait a moment and try again.',
+        });
+        return;
+      }
+
+      const message = typeof req.body?.message === 'string' ? req.body.message : '';
+      const history = sanitizeChatHistory(req.body?.history);
+      const preferredLang = req.body?.lang === 'bn' ? 'bn' : 'en';
+      const sessionId = normalizeChatSessionId(req.body?.sessionId);
+
+      try {
+        const [context, sessionUser] = await Promise.all([
+          getChatContextSnapshot(),
+          getSessionUser(req).catch(() => null),
+        ]);
+        const reply = await generateWebKinoChatReply({
+          message,
+          history,
+          context,
+          preferredLang,
+        });
+        // Persist chat log for Admin & Sub-Admin review (auto-removed after 2 days)
+        try {
+          await appendChatExchange({
+            sessionId,
+            userMessage: message,
+            assistantReply: reply,
+            lang: preferredLang,
+            user: sessionUser
+              ? {
+                  name: sessionUser.name,
+                  email: sessionUser.email,
+                  role: sessionUser.role,
+                }
+              : null,
+          });
+        } catch (logErr) {
+          console.warn(
+            '[WebKino Chatbot] Failed to save chat log:',
+            logErr instanceof Error ? logErr.message : logErr
+          );
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ reply, sessionId });
+      } catch (err) {
+        if (err instanceof ChatbotError) {
+          res.status(err.status).json({ error: err.message });
+          return;
+        }
+        throw err;
+      }
+    })
+  );
+
+  // Admin & Sub-Admin: view and manage AI chatbot conversation logs (2-day auto-expiry)
+  app.get(
+    '/api/admin/chat-logs',
+    requireAdminStaff,
+    asyncHandler(async (_req, res) => {
+      const conversations = await listChatConversations();
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ conversations, ttlHours: 48 });
+    })
+  );
+
+  app.delete(
+    '/api/admin/chat-logs/:id',
+    requireMainAdmin,
+    asyncHandler(async (req, res) => {
+      const id = String(req.params.id || '');
+      if (!isValidChatSessionId(id)) {
+        res.status(400).json({ error: 'Invalid conversation ID.' });
+        return;
+      }
+      const deleted = await deleteChatConversation(id);
+      if (!deleted) {
+        res.status(404).json({ error: 'Conversation not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  app.delete(
+    '/api/admin/chat-logs',
+    requireMainAdmin,
+    asyncHandler(async (_req, res) => {
+      const deletedCount = await clearAllChatConversations();
+      res.json({ ok: true, deletedCount });
+    })
+  );
+
+  startChatLogAutoCleanup();
 
   // Unknown API route fallback
   app.use('/api', (_req, res) => {

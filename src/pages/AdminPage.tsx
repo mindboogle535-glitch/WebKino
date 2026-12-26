@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  MessageSquare,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -54,6 +55,10 @@ import { CouponManagement } from '../components/admin/CouponManagement';
 import { RatingManagement } from '../components/admin/RatingManagement';
 import { ManagementSystemsAdmin } from '../components/admin/ManagementSystemsAdmin';
 import { ExternalOrdersSection } from '../components/admin/ExternalOrdersSection';
+import {
+  ChatLogsSection,
+  type AdminChatConversationItem,
+} from '../components/admin/ChatLogsSection';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'pending',
@@ -94,6 +99,7 @@ type AdminTab =
   | 'management-systems'
   | 'coupons'
   | 'ratings'
+  | 'chat-logs'
   | 'sub-admins'
   | 'activity-logs'
   | 'signature';
@@ -195,6 +201,10 @@ export function AdminPage() {
   const [externalOrdersLoading, setExternalOrdersLoading] = useState(false);
   const [ordersRefreshing, setOrdersRefreshing] = useState(false);
   const [ordersSubTab, setOrdersSubTab] = useState<'website' | 'external'>('website');
+
+  // AI Chatbot conversation logs (Main Admin & Sub-Admin; auto-expires after 2 days)
+  const [chatLogs, setChatLogs] = useState<AdminChatConversationItem[]>([]);
+  const [chatLogsLoading, setChatLogsLoading] = useState(false);
 
   const loadOverview = useCallback(async () => {
     if (!user || !isStaff) {
@@ -362,6 +372,29 @@ export function AdminPage() {
     }
   }, [user, isStaff, refreshUser]);
 
+  const loadChatLogs = useCallback(async () => {
+    if (!user || !isStaff) {
+      setChatLogs([]);
+      setChatLogsLoading(false);
+      return;
+    }
+    setChatLogsLoading(true);
+    try {
+      const data = await apiRequest<{ conversations: AdminChatConversationItem[] }>(
+        '/api/admin/chat-logs'
+      );
+      setChatLogs(Array.isArray(data.conversations) ? data.conversations : []);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        void refreshUser();
+        return;
+      }
+      setError(err instanceof Error ? err.message : 'Failed to load chat logs.');
+    } finally {
+      setChatLogsLoading(false);
+    }
+  }, [user, isStaff, refreshUser]);
+
   const loadManagementSystems = useCallback(async () => {
     if (!user || !isStaff) {
       setManagementSystems([]);
@@ -518,6 +551,7 @@ export function AdminPage() {
       void loadRatings();
       void loadManagementSystems();
       void loadExternalOrders();
+      void loadChatLogs();
     }
   }, [
     authLoading,
@@ -527,6 +561,7 @@ export function AdminPage() {
     loadRatings,
     loadManagementSystems,
     loadExternalOrders,
+    loadChatLogs,
   ]);
 
   useEffect(() => {
@@ -537,6 +572,7 @@ export function AdminPage() {
       tab !== 'management-systems' &&
       tab !== 'coupons' &&
       tab !== 'ratings' &&
+      tab !== 'chat-logs' &&
       tab !== 'sub-admins'
     ) {
       setTab('orders');
@@ -970,6 +1006,12 @@ export function AdminPage() {
         },
         { key: 'coupons', label: t.admin.tabs.coupons, icon: Tag, count: coupons.length },
         { key: 'ratings', label: t.admin.tabs.ratings, icon: Star, count: ratings.length },
+        {
+          key: 'chat-logs',
+          label: lang === 'bn' ? 'AI চ্যাট' : 'AI Chats',
+          icon: MessageSquare,
+          count: chatLogs.length,
+        },
         { key: 'sub-admins', label: t.admin.tabs.subAdmins, icon: Users, count: subAdmins.length },
         { key: 'activity-logs', label: t.admin.tabs.activityLogs, icon: History },
         {
@@ -989,6 +1031,12 @@ export function AdminPage() {
         },
         { key: 'coupons', label: t.admin.tabs.coupons, icon: Tag, count: coupons.length },
         { key: 'ratings', label: t.admin.tabs.ratings, icon: Star, count: ratings.length },
+        {
+          key: 'chat-logs',
+          label: lang === 'bn' ? 'AI চ্যাট' : 'AI Chats',
+          icon: MessageSquare,
+          count: chatLogs.length,
+        },
         { key: 'sub-admins', label: t.admin.tabs.subAdmins, icon: Users, count: subAdmins.length },
       ];
   const activeNavItem = navItems.find((item) => item.key === tab) ?? navItems[0];
@@ -1313,6 +1361,7 @@ export function AdminPage() {
                 tab === 'management-systems' ||
                 tab === 'coupons' ||
                 tab === 'ratings' ||
+                tab === 'chat-logs' ||
                 tab === 'sub-admins' ||
                 tab === 'activity-logs'
                   ? 'mt-0'
@@ -2164,6 +2213,16 @@ export function AdminPage() {
               onMutated={() => {
                 if (isMainAdmin) setLogsRefreshSignal((n) => n + 1);
               }}
+            />
+          </div>
+        ) : tab === 'chat-logs' ? (
+          <div className="mt-6">
+            <ChatLogsSection
+              lang={lang}
+              conversations={chatLogs}
+              loading={chatLogsLoading}
+              canDelete={isMainAdmin}
+              onRefresh={loadChatLogs}
             />
           </div>
         ) : isStaff && tab === 'sub-admins' ? (

@@ -315,6 +315,29 @@ export function initDatabase(options?: { skipSeed?: boolean }): void {
       UNIQUE(management_system_id, external_order_id)
     );
 
+    CREATE TABLE IF NOT EXISTS chatbot_conversations (
+      id TEXT PRIMARY KEY,
+      visitor_type TEXT NOT NULL CHECK(visitor_type IN ('guest', 'user')) DEFAULT 'guest',
+      user_name TEXT NOT NULL DEFAULT '',
+      user_email TEXT NOT NULL DEFAULT '',
+      user_role TEXT NOT NULL DEFAULT 'guest',
+      lang TEXT NOT NULL DEFAULT 'bn',
+      message_count INTEGER NOT NULL DEFAULT 0,
+      last_message TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_at_ms INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS chatbot_messages (
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (conversation_id) REFERENCES chatbot_conversations(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS idx_sub_admin_sessions_sa ON sub_admin_sessions(sub_admin_id);
     CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
@@ -329,6 +352,8 @@ export function initDatabase(options?: { skipSeed?: boolean }): void {
     CREATE INDEX IF NOT EXISTS idx_management_systems_status_order ON management_systems(status, display_order);
     CREATE INDEX IF NOT EXISTS idx_external_orders_status_created ON external_orders(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_external_orders_system ON external_orders(management_system_id);
+    CREATE INDEX IF NOT EXISTS idx_chatbot_conv_updated ON chatbot_conversations(updated_at_ms DESC);
+    CREATE INDEX IF NOT EXISTS idx_chatbot_msg_conv ON chatbot_messages(conversation_id);
   `);
 
   // Safe idempotent migration for GitHub source delivery columns
